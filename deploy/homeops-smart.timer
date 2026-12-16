@@ -1,0 +1,9 @@
+[Unit]
+Description=HomeOps: controllo SMART ogni 6 ore
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=6h
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=HomeOps: segnala l'avvio e se l'ultimo spegnimento era pulito
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+StateDirectory=homeops-boot
+ExecStart=/opt/homeops/bootcheck.sh
+# eseguito solo in uno spegnimento/riavvio regolare: se manca al prossimo avvio, il PC e' stato spento di colpo
+ExecStop=/usr/bin/touch /var/lib/homeops-boot/clean_shutdown
+
+[Install]
+WantedBy=multi-user.target

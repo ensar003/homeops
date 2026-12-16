@@ -1,0 +1,40 @@
+#!/bin/bash
+# /etc/nut/upssched-cmd  (chmod 755). Eseguito da upssched (utente nut).
+# Legge URL e token da /etc/nut/homeops-notify.env (root:nut, 640) con:
+#   API_BASE=https://ops.tuodominio.it/api
+#   INGEST_TOKEN=...
+#   NODE_ID=debian-home
+#   CF_ACCESS_CLIENT_ID=...      (Service Token Cloudflare Access, come nel collector)
+#   CF_ACCESS_CLIENT_SECRET=...
+. /etc/nut/homeops-notify.env 2>/dev/null
+
+post() {  # post TIPO  -> invia l'evento con lo stato batteria attuale (3 tentativi)
+  local type="$1" charge runtime
+  charge=$(upsc ups@localhost battery.charge 2>/dev/null)
+  runtime=$(upsc ups@localhost battery.runtime 2>/dev/null)
+  local body
+  body=$(printf '{"node_id":"%s","type":"%s","details":{"charge":%s,"runtime_s":%s}}' \
+         "${NODE_ID:-debian-home}" "$type" "${charge:-null}" "${runtime:-null}")
+  for _ in 1 2 3; do
+    curl -fsS -m 8 -X POST "$API_BASE/power-event" \
+      -H "authorization: Bearer $INGEST_TOKEN" -H 'content-type: application/json' \
+      -H "CF-Access-Client-Id: ${CF_ACCESS_CLIENT_ID:-}" -H "CF-Access-Client-Secret: ${CF_ACCESS_CLIENT_SECRET:-}" \
+      -d "$body" >/dev/null 2>&1 && return 0
+    sleep 3
+  done
+  logger -t homeops "power-event $type non inviato"
+}
+
+case "$1" in
+  ev-onbatt)   post ONBATT ;;
+  ev-online)   post ONLINE ;;
+  ev-lowbatt)  post LOWBATT ;;
+  ev-shutdown) post SHUTDOWN ;;       # ultimo messaggio prima dello spegnimento
+  ev-replbatt) post REPLBATT ;;
+  commbad)     post COMMBAD ;;
+  onbatt-shutdown)
+    logger -t homeops "Blackout oltre soglia: spegnimento pulito"
+    /usr/sbin/upsmon -c fsd          # forced shutdown -> SHUTDOWNCMD + killpower
+    ;;
+  *) logger -t homeops "upssched-cmd: evento sconosciuto $1" ;;
+esac

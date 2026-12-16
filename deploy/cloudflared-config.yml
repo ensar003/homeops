@@ -1,0 +1,14 @@
+# /etc/cloudflared/config.yml — OPZIONALE.
+# Per heartbeat, metriche e snapshot NON serve alcun tunnel: il collector fa solo richieste
+# HTTPS in uscita verso il Worker. Il tunnel serve solo per raggiungere servizi del PC Debian
+# (es. UI di go2rtc) dall'esterno, sempre dietro Cloudflare Access.
+#
+# Attenzione: i termini Cloudflare limitano il pass-through di video/contenuti non-HTML
+# sui servizi self-serve. Per il video remoto continuo preferisci una VPN (Tailscale/WireGuard).
+tunnel: <TUNNEL_UUID>
+credentials-file: /etc/cloudflared/<TUNNEL_UUID>.json
+
+ingress:
+  - hostname: cam-admin.tuodominio.it
+    service: http://127.0.0.1:1984
+  - service: http_status:404

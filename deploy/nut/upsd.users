@@ -1,0 +1,4 @@
+# /etc/nut/upsd.users   (chmod 640, root:nut)
+[upsmon]
+    password = CAMBIA_QUESTA_PASSWORD
+    upsmon master

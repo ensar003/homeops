@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="HomeOps">
+<title>HomeOps — Command Center</title>
+<style>
+:root{--bg:#04060a;--card:#0a0e15;--card2:#0c111c;--line:rgba(255,255,255,.07);--tx:#eef2f8;--mut:#8b94a7;--ok:#3ddc97;--warn:#ffb020;--bad:#ff4d5e;--rx:#dfe6f2;--tx2:#5b8cff;--acc:#6ea8ff;--r:12px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--tx);font:14px/1.5 -apple-system,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;text-rendering:optimizeLegibility}
+.app{min-height:100vh}
+.head{position:sticky;top:0;z-index:20;background:rgba(4,6,10,.82);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.topbar{display:flex;align-items:center;gap:16px;padding:13px clamp(16px,4vw,48px)}
+.brand{font-weight:600;letter-spacing:.3em;font-size:12px;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.brand i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 14px var(--ok)}
+.topbar .sub{margin-left:auto;font-size:12px;color:var(--mut)}
+nav{display:flex;gap:2px;padding:0 clamp(12px,4vw,44px)}
+nav button{all:unset;cursor:pointer;padding:13px 18px;color:var(--mut);letter-spacing:.05em;font-size:13px;display:flex;gap:9px;align-items:center;border-bottom:2px solid transparent;position:relative;top:1px;transition:color .15s}
+nav button svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7}
+nav button.on{color:var(--tx);border-bottom-color:var(--tx)}
+nav button:hover{color:var(--tx)}
+main{padding:26px clamp(16px,4vw,48px) 56px;max-width:1360px;width:100%;margin:0 auto}
+h1{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--mut);font-weight:600;margin-bottom:18px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(4,1fr)}.g2{grid-template-columns:2fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+.card{background:linear-gradient(180deg,var(--card),#070a11);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.02)}
+.lbl{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--mut);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.big{font-size:36px;font-weight:300;letter-spacing:-.02em;line-height:1.1}
+.big small{font-size:14px;color:var(--mut);margin-left:5px;font-weight:400}
+.sub{color:var(--mut);font-size:12px;margin-top:5px}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c,var(--ok));box-shadow:0 0 10px var(--c,var(--ok))}
+.online{--c:var(--ok);color:var(--ok)}.degraded{--c:var(--warn);color:var(--warn)}.offline{--c:var(--bad);color:var(--bad)}.shutdown{--c:var(--bad);color:var(--bad)}
+.hero{display:flex;align-items:center;gap:28px;flex-wrap:wrap}
+.ring{width:132px;height:132px;flex:none}
+.ring circle{fill:none;stroke-width:3}
+.stat{display:flex;gap:32px;flex-wrap:wrap}
+.bars{display:flex;gap:3px;align-items:flex-end;height:40px;margin-top:8px}
+.bars b{flex:1;min-width:2px;height:100%;background:var(--ok);opacity:.8;border-radius:1px}
+.bars b.degraded{background:var(--warn)}.bars b.offline{background:var(--bad)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:rgba(255,255,255,.02)}
+.seg button{all:unset;cursor:pointer;padding:6px 14px;font-size:11px;letter-spacing:.08em;color:var(--mut);text-transform:uppercase;transition:color .15s,background .15s}
+.seg button.on{background:rgba(255,255,255,.07);color:var(--tx)}
+.chartwrap{position:relative}
+svg.chart{width:100%;height:236px;display:block}
+.tip{position:absolute;pointer-events:none;background:#10141f;border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:12px;display:none;z-index:6;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+.tip .tt{color:var(--mut);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;display:block;margin-bottom:3px}
+svg.mini{width:100%;height:120px;display:block}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tstat{font-size:12px;color:var(--mut);margin:-4px 0 8px;font-variant-numeric:tabular-nums}
+.tstat b{color:var(--tx);font-weight:400}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:6px;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+table{width:100%;border-collapse:collapse}
+td,th{padding:11px 0;border-bottom:1px solid rgba(255,255,255,.05);text-align:left;font-weight:400}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:rgba(255,255,255,.025)}
+th{font-size:10.5px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase;font-weight:600}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+.ev{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.ev:last-child{border:0}
+.ev .t{margin-left:auto;color:var(--mut);font-size:12px;white-space:nowrap}
+.cams{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.cam{all:unset;cursor:pointer;display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;transition:border-color .15s,transform .15s}
+.cam:hover{border-color:rgba(255,255,255,.18);transform:translateY(-1px)}
+.shot{aspect-ratio:16/9;position:relative;background:
+ repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),
+ radial-gradient(120% 90% at 30% 20%,#16203a,#05070c 70%)}
+.cam.off .shot{background:#05070b}
+.cam.off .shot::after{content:"NO SIGNAL";position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);letter-spacing:.3em;font-size:11px}
+.shot .tag{position:absolute;left:10px;top:10px}
+.shot .ts{position:absolute;right:10px;bottom:8px;font-size:11px;color:#9aa0b3;font-variant-numeric:tabular-nums}
+.cam .meta{padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+dialog{background:#0b0f18;color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:22px;width:min(860px,94vw);margin:auto;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(0,0,0,.78);backdrop-filter:blur(4px)}
+.btn{all:unset;cursor:pointer;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:7px 16px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;transition:background .15s}
+.btn:hover{background:rgba(255,255,255,.05)}
+.chips{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.chips button{all:unset;cursor:pointer;border:1px solid var(--line);padding:6px 13px;border-radius:8px;font-size:12px;color:var(--mut);transition:color .15s,border-color .15s}
+.chips button.on{color:var(--tx);border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.03)}
+.view{display:none}.view.on{display:block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#1b2130;border-radius:6px;border:2px solid var(--bg)}
+@media(max-width:860px){
+ .tgrid{grid-template-columns:1fr}
+ .head{position:static;backdrop-filter:none}
+ .head nav{position:fixed;bottom:0;left:0;right:0;top:auto;z-index:30;display:flex;justify-content:space-around;background:rgba(3,5,8,.94);backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ .head nav button{flex-direction:column;gap:3px;font-size:10px;padding:7px 16px;border-bottom:0}
+ .topbar{padding:12px 16px}
+ .topbar .sub{display:none}
+ main{padding:20px 14px 112px}
+ .g4,.g3{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}
+ .big{font-size:28px}
+ .cams{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+}
+
+</style>
+</head>
+<body>
+<div id="apiBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:2000;background:#2a1e00;color:#ffb020;border-bottom:1px solid #ffb02055;padding:8px 14px;font-size:12px;letter-spacing:.06em">⚠ API non raggiungibile — dati dimostrativi, non reali</div>
+<div class="app">
+<div class="head">
+  <div class="topbar">
+    <div class="brand"><i></i>HomeOps</div>
+    <div class="pill" id="barPill"><span class="dot"></span><span id="barTxt">—</span></div>
+    <div class="sub" id="barSub"></div>
+  </div>
+  <nav>
+    <button data-v="cmd" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>Command</button>
+    <button data-v="net"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 4-8 5 6"/></svg>Rete</button>
+    <button data-v="cam"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>Camere</button>
+    <button data-v="en"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>Energia</button>
+  </nav>
+</div>
+<main>
+
+<!-- COMMAND CENTER -->
+<section class="view on" id="cmd">
+  <h1>Command Center</h1>
+  <div class="grid g2">
+    <div class="card hero">
+      <svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" stroke="#1a1c25"/><circle id="ringc" cx="60" cy="60" r="54" stroke="var(--ok)" stroke-linecap="round" stroke-dasharray="339" stroke-dashoffset="0" transform="rotate(-90 60 60)"/></svg>
+      <div>
+        <div class="pill" id="nodePill"><span class="dot"></span><span id="nodeTxt">—</span></div>
+        <div class="big" id="uptime">—<small>uptime 30 g</small></div>
+        <div class="sub" id="nodeSub"></div>
+      </div>
+      <div class="stat">
+        <div><div class="lbl">Latenza</div><div class="big" id="lat">—<small>ms</small></div></div>
+        <div><div class="lbl">Packet loss</div><div class="big" id="loss">—<small>%</small></div></div>
+      </div>
+    </div>
+    <div class="card"><div class="lbl">Camere</div><div class="big" id="camSum">—</div><div class="sub" id="camSub"></div></div>
+  </div>
+  <div class="grid g4" style="margin-top:14px">
+    <div class="card"><div class="lbl">Download oggi</div><div class="big" id="rxToday">—</div><div class="sub" id="monSub"></div></div>
+    <div class="card"><div class="lbl">Upload oggi</div><div class="big" id="txToday">—</div></div>
+    <div class="card"><div class="lbl">Potenza ora</div><div class="big" id="pwNow">—</div><div class="sub" id="pwSub"></div></div>
+    <div class="card"><div class="lbl">Alimentazione</div><div class="pill" id="upsPill"><span class="dot"></span><span id="upsTxt">—</span></div><div class="big" id="upsBig" style="margin-top:6px">—</div><div class="sub" id="upsSub"></div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><div class="lbl">Disponibilità · ultimi 60 giorni</div><div class="bars" id="uptimeBars"></div></div>
+    <div class="card"><div class="lbl">Eventi recenti</div><div id="events"></div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><div class="lbl">Salute sistema</div><table><tbody id="healthTbl"></tbody></table></div>
+    <div class="card"><div class="lbl">Ultimi eventi camere</div><div id="camEvents"></div></div>
+  </div>
+</section>
+
+<!-- RETE -->
+<section class="view" id="net">
+  <h1>Consumi &amp; Anomalie</h1>
+  <div class="lbl" style="margin-bottom:12px"><span>Telemetria di rete</span>
+    <div class="seg" id="trange"><button data-r="1h" class="on">1 h</button><button data-r="6h">6 h</button><button data-r="24h">24 h</button><button data-r="7d">7 g</button></div></div>
+  <div class="tgrid">
+    <div class="card"><div class="lbl">Download</div><div class="tstat" id="s_rx"></div><svg class="mini" id="t_rx" viewBox="0 0 400 120" preserveAspectRatio="none"></svg><div class="axis" id="a_rx"></div></div>
+    <div class="card"><div class="lbl">Upload</div><div class="tstat" id="s_tx"></div><svg class="mini" id="t_tx" viewBox="0 0 400 120" preserveAspectRatio="none"></svg><div class="axis" id="a_tx"></div></div>
+    <div class="card"><div class="lbl">Latenza</div><div class="tstat" id="s_lat"></div><svg class="mini" id="t_lat" viewBox="0 0 400 120" preserveAspectRatio="none"></svg><div class="axis" id="a_lat"></div></div>
+    <div class="card"><div class="lbl">Perdita pacchetti</div><div class="tstat" id="s_loss"></div><svg class="mini" id="t_loss" viewBox="0 0 400 120" preserveAspectRatio="none"></svg><div class="axis" id="a_loss"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><div class="lbl">Interruzioni e anomalie</div>
+    <table><thead><tr><th>Inizio</th><th>Tipo</th><th class="r">Durata</th></tr></thead><tbody id="incs"></tbody></table></div>
+  <div class="card" style="margin-top:14px">
+    <div class="lbl"><div class="legend"><span><i style="background:var(--rx)"></i>Download</span><span><i style="background:var(--tx2)"></i>Upload</span></div>
+      <div class="seg" id="range"><button data-r="day" class="on">24 h</button><button data-r="week">7 g</button><button data-r="month">30 g</button></div></div>
+    <div class="chartwrap"><svg class="chart" id="chart" viewBox="0 0 800 220" preserveAspectRatio="none"></svg><div class="tip" id="chartTip"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><div class="lbl">Dispositivi · oggi</div>
+    <table><thead><tr><th>Dispositivo</th><th class="r">↓</th><th class="r">↑</th><th class="r">Stato</th></tr></thead><tbody id="devs"></tbody></table></div>
+</section>
+
+<!-- CAMERE -->
+<section class="view" id="cam">
+  <h1>Telecamere</h1>
+  <div class="chips" id="camFilter"><button data-f="all" class="on">Tutte</button><button data-f="online">Online</button><button data-f="offline">Offline</button><button data-f="dvr">DVR</button><button data-f="ipcam">IP Cam</button></div>
+  <div class="grid cams" id="camGrid"></div>
+</section>
+
+<!-- ENERGIA -->
+<section class="view" id="en">
+  <h1>Energia &amp; Alimentazione</h1>
+  <div class="grid g4">
+    <div class="card"><div class="lbl">Potenza ora</div><div class="big" id="e_now">—</div><div class="sub" id="e_ph"></div></div>
+    <div class="card"><div class="lbl">Oggi</div><div class="big" id="e_today">—</div><div class="sub" id="e_todayc"></div></div>
+    <div class="card"><div class="lbl">Questo mese</div><div class="big" id="e_month">—</div><div class="sub" id="e_monthc"></div></div>
+    <div class="card"><div class="lbl">Immessa oggi</div><div class="big" id="e_exp">—</div><div class="sub">fotovoltaico</div></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="lbl"><div class="legend"><span><i style="background:var(--rx)"></i>Prelevata</span><span><i style="background:var(--tx2)"></i>Immessa</span></div>
+      <div class="seg" id="erange"><button data-r="day" class="on">24 h</button><button data-r="week">7 g</button><button data-r="month">30 g</button></div></div>
+    <div class="chartwrap"><svg class="chart" id="echart" viewBox="0 0 800 220" preserveAspectRatio="none"></svg><div class="tip" id="echartTip"></div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><div class="lbl">UPS</div><table><tbody id="upsTbl"></tbody></table></div>
+    <div class="card"><div class="lbl">Eventi di alimentazione</div><div id="pev"></div></div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<dialog id="dlg">
+  <div class="lbl"><span id="dTitle"></span><button class="btn" id="dClose">Chiudi</button></div>
+  <div class="shot" id="dShot" style="border-radius:12px;overflow:hidden"></div>
+  <div class="grid g3" style="margin-top:14px">
+    <div><div class="lbl">Stato</div><div id="dState"></div></div>
+    <div><div class="lbl">Sorgente</div><div id="dSrc"></div></div>
+    <div><div class="lbl">Ultimo contatto</div><div id="dSeen"></div></div>
+  </div>
+  <div class="lbl" style="margin-top:18px">Eventi</div><div id="dEvents"><div class="sub">Nessun evento (demo)</div></div>
+</dialog>
+
+<script>
+/* Lascia vuoto per i dati demo. Con Cloudflare Pages + Worker sullo stesso dominio: "" -> "/api" */
+const API = "";
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fmtB = b => { const u = ["B","KB","MB","GB","TB"]; let i = 0; b = +b || 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i > 1 ? 1 : 0) + " " + u[i]; };
+const ago = t => { const s = Math.max(0, Math.floor(Date.now()/1000 - t)); return s < 90 ? s + " s fa" : s < 5400 ? Math.round(s/60) + " min fa" : s < 172800 ? Math.round(s/3600) + " h fa" : Math.round(s/86400) + " g fa"; };
+const dur = s => s == null ? "in corso" : s < 90 ? s + " s" : s < 5400 ? Math.round(s/60) + " min" : (s/3600).toFixed(1) + " h";
+const LABEL = { online: "Online", degraded: "Degradata", offline: "Offline", shutdown: "Spento (blackout)", unknown: "In attesa" };
+
+/* ---------- dati ---------- */
+function demo() {
+  const t = Math.floor(Date.now()/1000), rnd = (a, b) => a + Math.random() * (b - a);
+  const cams = [{ id:"ipcam", name:"IP Cam · Ingresso", source:"ipcam", online:1 }];
+  for (let i = 1; i <= 5; i++) cams.push({ id:"dvr-"+i, name:"DVR · Canale "+i, source:"dvr", channel:i, online: i === 5 ? 0 : 1, last_seen: t - (i === 5 ? 5400 : 20) });
+  cams[0].last_seen = t - 12;
+  return {
+    status: { node:{ status:"online", latency_ms:18.4, loss_pct:0, last_seen:t-14, public_ip:"93.xx.xx.xx",
+        health:{ pc_ssd:{ model:"SSD 256GB", passed:true, temp:38, wear_pct:3 }, dvr_hdd:[ { id:"1", name:"hdd1", status:"ok", capacity_mb:2000000, free_mb:90000 } ] },
+        ups:{ status:"OL", charge:100, runtime_s:2100, load:9, input_v:231 }, power:{ power_w:412, voltage:230.5, phases:{ a:412, b:0, c:0 } } }, uptime_30d_pct:99.94,
+      incidents:[ { kind:"node_down", started_at:t-86400*3, duration_s:1260 }, { kind:"degraded", started_at:t-86400*1.2, duration_s:420, details:"lat=310ms" }, { kind:"camera_offline", subject:"dvr-5", started_at:t-5400 } ],
+      cameras:cams, traffic:{ today:{ rx:38.2e9, tx:4.1e9 }, month:{ rx:812e9, tx:96e9 } },
+      energy:{ today:{ import_wh:6240, export_wh:0 }, month:{ import_wh:148300, export_wh:0 }, price:0.25 },
+      camera_events:[ { ts:t-600, type:"motion", camera_id:"ipcam", name:"IP Cam · Ingresso" }, { ts:t-4100, type:"motion", camera_id:"dvr-3", name:"DVR · Canale 3" }, { ts:t-9000, type:"videoloss", camera_id:"dvr-5", name:"DVR · Canale 5" } ],
+      power_events:[ { ts:t-86400*4, type:"ONBATT", details:{ charge:100, runtime_s:2100 } }, { ts:t-86400*4+600, type:"ONLINE", details:{ charge:96 } }, { ts:t-86400*20, type:"SHUTDOWN", details:{ charge:31 } }, { ts:t-86400*20+3300, type:"BOOT", details:{ clean:true } } ] },
+    traffic: r => { const n = r === "day" ? 24 : r === "week" ? 7 : 30; return { series: Array.from({ length:n }, (_, i) => ({ t:i, rx:rnd(.2,1)*(r==="day"?4e9:60e9)*(1+Math.sin(i/3.5)*.5), tx:rnd(.1,.4)*(r==="day"?.6e9:8e9) })) }; },
+    telemetry: r => {
+      const n = r === "1h" ? 60 : r === "6h" ? 72 : r === "24h" ? 96 : 168, span = { "1h":3600, "6h":21600, "24h":86400, "7d":604800 }[r] || 3600;
+      const t0 = Math.floor(Date.now()/1000) - span, st = span / n;
+      const spike = () => Math.random() < .12 ? rnd(40, 190) : rnd(1, 25);
+      return { range:r, step:st,
+        traffic: Array.from({ length:n }, (_, i) => ({ t:t0 + i*st, rx_mbps:spike(), tx_mbps:rnd(.3, 9) * (Math.random() < .1 ? 3 : 1) })),
+        health: Array.from({ length:n }, (_, i) => ({ t:t0 + i*st, lat:rnd(14, 24) + (Math.random() < .06 ? rnd(30, 120) : 0), loss:Math.random() < .05 ? rnd(1, 6) : 0 })) };
+    },
+    energy: r => { const n = r === "day" ? 24 : r === "week" ? 7 : 30; return { price:0.25, series: Array.from({ length:n }, (_, i) => ({ t:i, rx:(r==="day"?250:6000)*(0.5+Math.abs(Math.sin(i/3))+rnd(0,.4)), tx:0 })) }; },
+    devices: { devices:[ { hostname:"smart-tv", ip:"192.168.1.31", rx:21e9, tx:.4e9 }, { hostname:"pc-camera", ip:"192.168.1.12", rx:9e9, tx:2.2e9 }, { hostname:"iphone-ensar", ip:"192.168.1.44", rx:5e9, tx:.8e9 }, { hostname:"debian-home", ip:"192.168.1.5", rx:2.6e9, tx:.7e9 } ] }
+  };
+}
+let API_DOWN = false;
+async function get(path, fallback) {
+  if (location.protocol === "file:") return fallback();
+  try { const r = await fetch(API + "/api/" + path, { credentials:"include" }); if (!r.ok) throw 0; const j = await r.json(); LIVE = true; return j; }
+  catch { API_DOWN = true; return fallback(); }
+}
+let D = null, LIVE = false, telRange = "1h", trRange = "day", enRange = "day";
+const demoData = demo();
+
+/* ---------- render ---------- */
+function renderCmd(s) {
+  const n = s.node || {}, st = n.status || "unknown";
+  $("#nodePill").className = "pill " + st; $("#nodeTxt").textContent = LABEL[st];
+  $("#barPill").className = "pill " + st; $("#barTxt").textContent = LABEL[st];
+  $("#barSub").textContent = "heartbeat " + (n.last_seen ? ago(n.last_seen) : "—");
+  $("#ringc").style.stroke = `var(--${st === "online" ? "ok" : st === "degraded" ? "warn" : "bad"})`;
+  $("#ringc").style.strokeDashoffset = 339 * (1 - Math.min(100, s.uptime_30d_pct) / 100) * 6;
+  $("#uptime").innerHTML = `${(+s.uptime_30d_pct).toFixed(2)}%<small>uptime 30 g</small>`;
+  $("#nodeSub").textContent = `Ultimo heartbeat ${n.last_seen ? ago(n.last_seen) : "—"} · IP ${n.public_ip ?? "—"}`;
+  $("#lat").innerHTML = `${n.latency_ms != null ? (+n.latency_ms).toFixed(0) : "—"}<small>ms</small>`;
+  $("#loss").innerHTML = `${n.loss_pct != null ? (+n.loss_pct).toFixed(0) : "—"}<small>%</small>`;
+  const on = s.cameras.filter(c => c.online).length;
+  $("#camSum").textContent = `${on} / ${s.cameras.length}`;
+  $("#camSub").textContent = on === s.cameras.length ? "Tutte online" : `${s.cameras.length - on} offline`;
+  $("#rxToday").textContent = fmtB(s.traffic.today.rx); $("#txToday").textContent = fmtB(s.traffic.today.tx);
+  $("#monSub").textContent = "Mese: " + fmtB(s.traffic.month.rx + s.traffic.month.tx);
+  renderPower(s); renderHealth(s);
+  // barre disponibilità: day_status dal Worker (60 giorni, ora locale) con fallback locale
+  let days = s.day_status;
+  if (!days) {
+    days = Array(60).fill("online");
+    const today = Math.floor(Date.now()/86400000);
+    for (const i of s.incidents) { const k = 59 - (today - Math.floor(i.started_at*1000/86400000)); if (k >= 0 && k < 60) { if (i.kind === "node_down") days[k] = "offline"; else if (i.kind === "degraded" && days[k] !== "offline") days[k] = "degraded"; } }
+  }
+  $("#uptimeBars").innerHTML = days.map(c => `<b class="${c}"></b>`).join("");
+  $("#events").innerHTML = incHtml(s.incidents.slice(0, 5)) || '<div class="sub">Nessun evento</div>';
+  $("#incs").innerHTML = outageRows(s.incidents) || '<tr><td class="sub">Nessuna interruzione</td></tr>';
+}
+function incHtml(list) {
+  const name = { node_down:"Internet / nodo offline", degraded:"Rete degradata", camera_offline:"Camera offline", blackout:"Blackout", disk_pc:"SSD del PC", dvr_hdd:"Disco DVR" };
+  const cls = { node_down:"offline", degraded:"degraded", camera_offline:"offline", blackout:"degraded", disk_pc:"offline", dvr_hdd:"offline" };
+  return list.map(i => `<div class="ev"><span class="pill ${cls[i.kind]}"><span class="dot"></span></span><div>${esc(name[i.kind] || i.kind)}${i.subject ? " · " + esc(i.subject) : ""}<div class="sub">${i.ended_at || i.duration_s != null ? "durata " + dur(i.duration_s) : "in corso"}</div></div><span class="t">${ago(i.started_at)}</span></div>`).join("");
+}
+function outageRows(list) {
+  const name = { node_down:"Internet / nodo offline", degraded:"Rete degradata", camera_offline:"Camera offline", blackout:"Blackout", disk_pc:"SSD del PC", dvr_hdd:"Disco DVR" };
+  const cls = { node_down:"offline", degraded:"degraded", camera_offline:"offline", blackout:"degraded", disk_pc:"offline", dvr_hdd:"offline" };
+  return list.map(i => {
+    const d = new Date(i.started_at * 1000).toLocaleString("it-IT", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" });
+    return `<tr><td>${esc(d)}</td><td><span class="pill ${cls[i.kind] || "degraded"}"><span class="dot"></span>${esc(name[i.kind] || i.kind)}${i.subject ? " · " + esc(i.subject) : ""}</span></td><td class="r">${dur(i.duration_s)}</td></tr>`;
+  }).join("");
+}
+/* grafico ad area con gradiente (serie di numeri) */
+function area(sel, vals, color, id) {
+  const W = 400, H = 120, p = 6, v = vals.map(x => x == null ? 0 : x), mx = Math.max(1e-6, ...v) * 1.15;
+  const x = i => v.length > 1 ? i * W / (v.length - 1) : W / 2, y = a => H - p - (a / mx) * (H - 2 * p);
+  const line = v.map((a, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(a).toFixed(1)}`).join(" ");
+  const grid = [1, 2, 3].map(i => `<line x1="0" x2="${W}" y1="${H * i / 4}" y2="${H * i / 4}" stroke="#14161e" vector-effect="non-scaling-stroke"/>`).join("");
+  $(sel).innerHTML = `<defs><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".5"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${line} L${W},${H} L0,${H} Z" fill="url(#g${id})"/><path d="${line}" fill="none" stroke="${color}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+}
+function renderTelemetry(t) {
+  const hhmm = ts => new Date(ts * 1000).toLocaleString("it-IT", t.range === "7d" ? { day:"2-digit", month:"short" } : { hour:"2-digit", minute:"2-digit" });
+  const fmt = (n, u, d = 1) => n == null ? "—" : n.toFixed(d) + " " + u;
+  const set = (key, vals, ts, color, u, d) => {
+    const nn = vals.filter(x => x != null), max = nn.length ? Math.max(...nn) : null, last = nn.length ? nn[nn.length - 1] : null;
+    $("#s_" + key).innerHTML = `Max <b>${fmt(max, u, d)}</b> · Ultimo <b>${fmt(last, u, d)}</b>`;
+    area("#t_" + key, vals, color, key);
+    $("#a_" + key).innerHTML = ts.length ? `<span>${hhmm(ts[0])}</span><span>${hhmm(ts[ts.length - 1])}</span>` : "";
+  };
+  const tr = t.traffic || [], hl = t.health || [];
+  set("rx", tr.map(r => r.rx_mbps), tr.map(r => r.t), "#e8ebf5", "Mbps", 1);
+  set("tx", tr.map(r => r.tx_mbps), tr.map(r => r.t), "#5b8cff", "Mbps", 1);
+  set("lat", hl.map(r => r.lat), hl.map(r => r.t), "#3ddc97", "ms", 0);
+  set("loss", hl.map(r => r.loss), hl.map(r => r.t), "#ffb020", "%", 1);
+}
+function chartTime(t, range) {
+  if (!t) return "";
+  const d = new Date(t * 1000);
+  if (range === "month" || range === "week") return d.toLocaleDateString("it-IT", { day: "2-digit", month: "short" });
+  return d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+}
+function renderChart(series, el = "#chart", tipSel = "#chartTip", range = "day") {
+  const svg = $(el), tip = $(tipSel);
+  const W = 800, H = 220, p = 14;
+  const vals = (series || []).filter(x => x != null && Number.isFinite(x.t));
+  const n = vals.length;
+  svg.dataset.chart = JSON.stringify(vals.map(v => ({ t: v.t, rx: v.rx || 0, tx: v.tx || 0 })));
+  svg.dataset.range = range;
+  const mx = Math.max(1, ...vals.map(v => (v.rx || 0) + (v.tx || 0))) * 1.15;
+  const X = i => n > 1 ? i * W / (n - 1) : W / 2;
+  const Y = v => H - p - (v / mx) * (H - 2 * p);
+  const tot = vals.map(v => (v.rx || 0) + (v.tx || 0));
+  const txv = vals.map(v => v.tx || 0);
+  const path = arr => arr.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  let g = `<defs><linearGradient id="gRX" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe6f2" stop-opacity=".30"/><stop offset="1" stop-color="#dfe6f2" stop-opacity="0"/></linearGradient><linearGradient id="gTX" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8cff" stop-opacity=".6"/><stop offset="1" stop-color="#5b8cff" stop-opacity=".05"/></linearGradient></defs>`;
+  for (let i = 1; i <= 3; i++) g += `<line x1="0" x2="${W}" y1="${(H * i / 4).toFixed(1)}" y2="${(H * i / 4).toFixed(1)}" stroke="rgba(255,255,255,.05)"/>`;
+  g += `<path d="${path(tot)} L${W},${H} L0,${H} Z" fill="url(#gRX)"/>`;
+  g += `<path d="${path(txv)} L${W},${H} L0,${H} Z" fill="url(#gTX)"/>`;
+  g += `<path d="${path(tot)}" fill="none" stroke="#e8ebf5" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+  g += `<path d="${path(txv)}" fill="none" stroke="#5b8cff" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+  const ticks = 4, lbl = [];
+  for (let i = 0; i <= ticks; i++) {
+    const idx = Math.min(n - 1, Math.round(i * (n - 1) / ticks));
+    const x = X(idx);
+    lbl.push(`<text x="${x.toFixed(1)}" y="${H - 2}" font-size="10" fill="#6d7689" text-anchor="${x < 60 ? "start" : x > W - 60 ? "end" : "middle"}">${chartTime(vals[idx] && vals[idx].t, range)}</text>`);
+  }
+  g += lbl.join("");
+  svg.innerHTML = g;
+  if (!svg.dataset.bound) {
+    svg.dataset.bound = "1";
+    svg.addEventListener("mousemove", (e) => {
+      const data = JSON.parse(svg.dataset.chart || "[]");
+      if (!data.length) return;
+      const r = svg.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width * W;
+      const i = Math.max(0, Math.min(data.length - 1, Math.round(x / (W / Math.max(1, data.length - 1)))));
+      const d = data[i];
+      tip.innerHTML = `<span class="tt">${chartTime(d.t, svg.dataset.range)}</span>↓ <b>${fmtB(d.rx)}</b> · ↑ <b>${fmtB(d.tx)}</b>`;
+      tip.style.display = "block";
+      let left = x / W * r.width - 55;
+      left = Math.min(Math.max(left, 8), r.width - 118);
+      tip.style.left = left + "px";
+      tip.style.top = "10px";
+    });
+    svg.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+  }
+}
+function renderDevs(list) {
+  $("#devs").innerHTML = list.map(d => {
+    const on = d.last_seen && (Date.now()/1000 - d.last_seen) < 300;
+    return `<tr><td>${esc(d.hostname || d.ip || d.mac)}<div class="sub">${esc(d.ip || "")}${d.mac ? " · " + esc(d.mac) : ""}</div></td><td class="r">${fmtB(d.rx)}</td><td class="r">${fmtB(d.tx)}</td><td class="r"><span class="pill ${on ? "online" : "degraded"}"><span class="dot"></span></span></td></tr>`;
+  }).join("") || '<tr><td class="sub">Nessun dato</td></tr>';
+}
+const eur = n => n.toLocaleString("it-IT", { style:"currency", currency:"EUR" });
+const kwh = wh => (wh / 1000).toLocaleString("it-IT", { maximumFractionDigits: 1 });
+function upsInfo(u) {
+  if (!u) return { cls:"unknown", txt:"Nessun dato" };
+  const st = u.status || "";
+  if (st.includes("LB")) return { cls:"offline", txt:"Batteria scarica" };
+  if (st.includes("OB")) return { cls:"degraded", txt:"A batteria" };
+  if (st.includes("OL")) return { cls:"online", txt:"Rete OK" };
+  return { cls:"degraded", txt:st || "—" };
+}
+function renderPower(s) {
+  const n = s.node || {}, u = n.ups, p = n.power, i = upsInfo(u);
+  $("#pwNow").innerHTML = p && p.power_w != null ? `${Math.round(p.power_w)}<small>W</small>` : "—";
+  $("#pwSub").textContent = p && p.voltage ? `${(+p.voltage).toFixed(0)} V` : "";
+  $("#upsPill").className = "pill " + i.cls; $("#upsTxt").textContent = i.txt;
+  $("#upsBig").innerHTML = u && u.charge != null ? `${Math.round(u.charge)}<small>%</small>` : "—";
+  $("#upsSub").textContent = u && u.runtime_s != null ? `autonomia ~${Math.round(u.runtime_s / 60)} min` : "";
+  const e = s.energy || { today:{ import_wh:0, export_wh:0 }, month:{ import_wh:0 }, price:0 };
+  $("#e_now").innerHTML = p && p.power_w != null ? `${Math.round(p.power_w)}<small>W</small>` : "—";
+  const ph = p && p.phases ? Object.entries(p.phases).filter(([, w]) => w != null).map(([k, w]) => `${k.toUpperCase()} ${Math.round(w)} W`).join(" · ") : "";
+  $("#e_ph").textContent = ph;
+  $("#e_today").innerHTML = `${kwh(e.today.import_wh)}<small>kWh</small>`;
+  $("#e_todayc").textContent = e.price ? "≈ " + eur(e.today.import_wh / 1000 * e.price) : "";
+  $("#e_month").innerHTML = `${kwh(e.month.import_wh)}<small>kWh</small>`;
+  $("#e_monthc").textContent = e.price ? "≈ " + eur(e.month.import_wh / 1000 * e.price) : "";
+  $("#e_exp").innerHTML = `${kwh(e.today.export_wh)}<small>kWh</small>`;
+  const rows = u ? [["Stato", i.txt], ["Batteria", u.charge != null ? Math.round(u.charge) + " %" : "—"],
+      ["Autonomia", u.runtime_s != null ? Math.round(u.runtime_s / 60) + " min" : "—"],
+      ["Carico", u.load != null ? Math.round(u.load) + " %" : "—"],
+      ["Tensione di rete", u.input_v != null ? Math.round(u.input_v) + " V" : "—"]] : [["Stato", "UPS non collegato a NUT"]];
+  $("#upsTbl").innerHTML = rows.map(([a, b]) => `<tr><td>${esc(a)}</td><td class="r">${esc(b)}</td></tr>`).join("");
+  const name = { ONBATT:"Mancanza di corrente", ONLINE:"Corrente tornata", LOWBATT:"Batteria quasi scarica", SHUTDOWN:"Spegnimento pulito del PC", BOOT:"PC avviato", COMMBAD:"UPS non comunica", REPLBATT:"Sostituire la batteria" };
+  const cls = { ONBATT:"degraded", ONLINE:"online", LOWBATT:"offline", SHUTDOWN:"offline", BOOT:"online", COMMBAD:"degraded", REPLBATT:"degraded" };
+  $("#pev").innerHTML = (s.power_events || []).map(x => {
+    let d = x.details; if (typeof d === "string") { try { d = JSON.parse(d); } catch { d = {}; } }
+    const extra = x.type === "BOOT" ? (d && d.clean === false ? "dopo spegnimento brusco" : "spegnimento precedente pulito") : (d && d.charge != null ? `batteria ${Math.round(d.charge)}%` : "");
+    return `<div class="ev"><span class="pill ${cls[x.type] || "degraded"}"><span class="dot"></span></span><div>${esc(name[x.type] || x.type)}<div class="sub">${esc(extra)}</div></div><span class="t">${ago(x.ts)}</span></div>`;
+  }).join("") || '<div class="sub">Nessun evento</div>';
+}
+function renderHealth(s) {
+  const h = (s.node && s.node.health) || {}, rows = [];
+  if (h.pc_ssd) {
+    const d = h.pc_ssd, bad = d.passed === false || (d.wear_pct || 0) >= 90 || (d.media_errors || 0) > 0 || (d.realloc || 0) > 0;
+    rows.push([`SSD del PC${d.model ? " · " + d.model : ""}`, bad ? "Attenzione" : "OK", `${d.wear_pct != null ? "usura " + d.wear_pct + "%" : ""}${d.temp != null ? " · " + d.temp + " °C" : ""}`, bad]);
+  }
+  (h.dvr_hdd || []).forEach(d => {
+    const bad = ["error", "offline", "smartfailed", "unformatted", "mismatch", "notexist"].includes(String(d.status).toLowerCase());
+    const cap = d.capacity_mb ? (d.capacity_mb / 1e6).toFixed(1) + " TB" : "";
+    rows.push([`Disco DVR ${d.name || d.id}`, bad ? "Guasto: " + d.status : "OK", cap, bad]);
+  });
+  $("#healthTbl").innerHTML = rows.map(([a, st, x, bad]) => `<tr><td>${esc(a)}<div class="sub">${esc(x)}</div></td><td class="r"><span class="pill ${bad ? "offline" : "online"}"><span class="dot"></span>${esc(st)}</span></td></tr>`).join("") || '<tr><td class="sub">Nessun dato ancora</td></tr>';
+  const nm = { motion:"Movimento", videoloss:"Perdita video", tamper:"Manomissione", linedetection:"Linea oltrepassata", fielddetection:"Intrusione in area", diskfull:"Disco pieno", diskerror:"Errore disco", pir:"Sensore PIR" };
+  $("#camEvents").innerHTML = (s.camera_events || []).slice(0, 6).map(e => {
+    const img = e.snapshot_key && LIVE ? `<img src="${API}/api/event-snapshot/${esc(e.camera_id)}/${esc(e.snapshot_key)}.jpg" alt="" style="width:88px;height:50px;object-fit:cover;border-radius:6px;border:1px solid var(--line)" onerror="this.remove()">` : "";
+    return `<div class="ev"><span class="pill ${["tamper", "videoloss", "diskerror"].includes(e.type) ? "offline" : "degraded"}"><span class="dot"></span></span><div>${esc(nm[e.type] || e.type)}<div class="sub">${esc(e.name || e.camera_id)}</div></div>${img}<span class="t">${ago(e.ts)}</span></div>`;
+  }).join("") || '<div class="sub">Nessun evento</div>';
+}
+let camFilter = "all";
+function renderCams() {
+  const list = D.cameras.filter(c => camFilter === "all" || (camFilter === "online" ? c.online : camFilter === "offline" ? !c.online : c.source === camFilter));
+  $("#camGrid").innerHTML = list.map(c => `<button class="cam ${c.online ? "" : "off"}" data-id="${esc(c.id)}">
+    <div class="shot">${c.online && LIVE ? `<img src="${API}/api/snapshot/${esc(c.id)}" alt="" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : ""}
+      <span class="tag pill ${c.online ? "online" : "offline"}"><span class="dot"></span></span><span class="ts">${c.last_seen ? ago(c.last_seen) : ""}</span></div>
+    <div class="meta"><span>${esc(c.name)}</span><span class="sub">${c.source === "dvr" ? "DVR" : "IP"}</span></div></button>`).join("");
+}
+function openCam(id) {
+  const c = D.cameras.find(x => x.id === id); if (!c) return;
+  $("#dTitle").textContent = c.name;
+  $("#dShot").className = "shot" + (c.online ? "" : " off");
+  $("#dShot").innerHTML = c.online && LIVE ? `<img src="${API}/api/snapshot/${esc(c.id)}?t=${Date.now()}" alt="" style="width:100%;height:100%;object-fit:cover">` : "";
+  $("#dState").innerHTML = `<span class="pill ${c.online ? "online" : "offline"}"><span class="dot"></span>${c.online ? "Online" : "Offline"}</span>`;
+  $("#dSrc").textContent = c.source === "dvr" ? `DS-7108HUHI-K1 · canale ${c.channel}` : "DS-2CV2Q21FD(-IW)";
+  $("#dSeen").textContent = c.last_seen ? ago(c.last_seen) : "—";
+  $("#dEvents").innerHTML = (D.camera_events || []).filter(e => e.camera_id === id).slice(0, 8).map(e => {
+    const names = { motion:"Movimento", videoloss:"Perdita video", tamper:"Manomissione", linedetection:"Linea oltrepassata", fielddetection:"Intrusione in area", diskfull:"Disco pieno", diskerror:"Errore disco", pir:"Sensore PIR" };
+    const img = e.snapshot_key && LIVE ? `<img src="${API}/api/event-snapshot/${esc(id)}/${esc(e.snapshot_key)}.jpg" alt="" style="width:120px;height:68px;object-fit:cover;border-radius:6px;border:1px solid var(--line)" onerror="this.remove()">` : "";
+    return `<div class="ev"><div><b>${esc(names[e.type] || e.type)}</b><div class="sub">${ago(e.ts)}</div></div>${img}</div>`;
+  }).join("") || '<div class="sub">Nessun evento per questa camera</div>';
+  if (LIVE) {
+    fetch(`${API}/api/live/${encodeURIComponent(id)}`, { method:"POST", credentials:"include" }).catch(() => {});
+    const liveIv = setInterval(() => fetch(`${API}/api/live/${encodeURIComponent(id)}`, { method:"POST", credentials:"include" }).catch(() => {}), 25000);
+    $("#dlg").addEventListener("close", () => clearInterval(liveIv), { once: true });
+  }
+  $("#dlg").showModal();
+}
+
+/* ---------- init ---------- */
+async function loadRange(r) {
+  const t = await get("traffic?range=" + r, () => demoData.traffic(r));
+  renderChart(t.series, "#chart", "#chartTip", r);
+}
+async function loadTelemetry(r) {
+  renderTelemetry(await get("telemetry?range=" + r, () => demoData.telemetry(r)));
+}
+async function loadEnergy(r) {
+  const t = await get("energy?range=" + r, () => demoData.energy(r));
+  renderChart(t.series, "#echart", "#echartTip", r);
+}
+async function init() {
+  API_DOWN = false;
+  const s = await get("status", () => demoData.status);
+  D = s; renderCmd(s); renderCams();
+  renderDevs((await get("devices", () => demoData.devices)).devices);
+  loadRange(trRange); loadEnergy(enRange); loadTelemetry(telRange);
+  $("#apiBanner").style.display = (API_DOWN && location.protocol !== "file:") ? "block" : "none";
+}
+$$("nav button").forEach(b => b.onclick = () => { $$("nav button").forEach(x => x.classList.toggle("on", x === b)); $$(".view").forEach(v => v.classList.toggle("on", v.id === b.dataset.v)); });
+$$("#range button").forEach(b => b.onclick = () => { $$("#range button").forEach(x => x.classList.toggle("on", x === b)); trRange = b.dataset.r; loadRange(trRange); });
+$$("#trange button").forEach(b => b.onclick = () => { $$("#trange button").forEach(x => x.classList.toggle("on", x === b)); telRange = b.dataset.r; loadTelemetry(telRange); });
+$$("#erange button").forEach(b => b.onclick = () => { $$("#erange button").forEach(x => x.classList.toggle("on", x === b)); enRange = b.dataset.r; loadEnergy(enRange); });
+$$("#camFilter button").forEach(b => b.onclick = () => { $$("#camFilter button").forEach(x => x.classList.toggle("on", x === b)); camFilter = b.dataset.f; renderCams(); });
+$("#camGrid").onclick = e => { const b = e.target.closest(".cam"); if (b) openCam(b.dataset.id); };
+$("#dClose").onclick = () => $("#dlg").close();
+init(); setInterval(init, 30000);
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("/sw.js").catch(() => {});
+</script>
+</body>
+</html>

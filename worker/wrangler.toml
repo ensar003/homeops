@@ -1,0 +1,34 @@
+name = "homeops-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+workers_dev = false          # esponi solo via dominio custom protetto da Cloudflare Access
+
+routes = [{ pattern = "ops.tuodominio.it/api/*", zone_name = "tuodominio.it" }] # sostituisci con il tuo dominio
+
+[triggers]
+crons = ["* * * * *"]        # controllo heartbeat ogni minuto (minimo possibile)
+
+[vars]
+ACCESS_AUD = "INSERISCI_ACCESS_AUD" # audience dell'app Cloudflare Access che protegge ops.<dominio>
+OFFLINE_AFTER_S = "90"       # nessun heartbeat da 90s (3 mancati) => down; il cron gira ogni 60s
+NODE_ID = "debian-home"
+PRICE_EUR_KWH = "0.25"        # costo medio dell'energia (euro/kWh), solo per la stima in dashboard
+SHUTDOWN_GRACE_S = "2700"     # PC spento per blackout da oltre 45 min e non ripartito => alert
+
+[[d1_databases]]
+binding = "DB"
+database_name = "homeops"
+database_id = "INSERISCI_ID"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "INSERISCI_ID"
+
+[[r2_buckets]]
+binding = "SNAPS"
+bucket_name = "homeops-snapshots"
+
+# Segreti (non nel file):
+#   wrangler secret put INGEST_TOKEN
+#   wrangler secret put TELEGRAM_BOT_TOKEN
+#   wrangler secret put TELEGRAM_CHAT_ID

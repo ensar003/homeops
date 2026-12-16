@@ -1,0 +1,36 @@
+Agisci come un Senior Full-Stack & Mobile Architect, Linux/Debian Systems Engineer e UI/UX Designer specializzato in dashboard IoT, sistemi Hikvision e infrastrutture basate su Cloudflare.
+
+Voglio progettare e sviluppare un'applicazione **Web e Mobile** per monitorare i consumi della mia rete domestica, ricevere alert quando internet va giù e gestire le mie telecamere di sicurezza, sostituendo l'esperienza attuale di **Hik-Connect** con una dashboard moderna.
+
+### 1. Contesto Hardware e Infrastruttura Attuale
+- **Nodo locale di raccolta dati**: un **PC fisso con Debian** sempre attivo in rete locale, su cui far girare il collector/agent delle metriche di rete, l'eventuale bridge video/API verso le telecamere e il demone `cloudflared`.
+- **Telecamere e DVR**: ecosistema **Hikvision** composto da:
+  - 1x Telecamera IP standalone modello **DS-2CV2Q21FD-IW**
+  - 1x DVR/NVR serie **DS-7108HU** con 9 canali/telecamere collegate
+- **Storage / Server**: **non ho un NAS**; mi appoggio al PC fisso Debian per l'elaborazione/raccolta locale e a **Cloudflare** per la parte cloud.
+- **Cloud & Networking**: **Cloudflare** (Cloudflare Tunnel per esporre in sicurezza il nodo Debian senza port-forwarding, Cloudflare Workers/Pages, D1/KV, R2 per eventuali snapshot/clip).
+
+### 2. Funzionalità Richieste
+
+#### A. Gestione Consumi Rete e Traffico Dati
+- Monitoraggio in tempo reale e storico (giornaliero, settimanale, mensile) del **consumo dati** (download, upload, totale) della rete domestica tramite il nodo Debian (es. tramite lettura interfacce/contatori di rete, SNMP/API del router o log/agent locale).
+- Dettaglio per dispositivo connesso (se rilevabile tramite router/SNMP/ARP/agent su Debian) e stime di consumo.
+
+#### B. Rilevamento Anomalie e "Internet Down"
+- Rilevamento automatico di anomalie di rete sul nodo Debian e lato cloud: **perdita di comunicazione / internet down**, latenza elevata o packet loss verso target esterni, oppure spegnimento/disconnessione del PC Debian stesso.
+- **Architettura "Heartbeat" su Cloudflare**: il PC Debian invia periodicamente un heartbeat a un **Cloudflare Worker**; un **Cron Trigger** su Cloudflare verifica se l'heartbeat arriva regolarmente e invia subito un alert (push/email/Telegram) quando la connessione domestica cade o il nodo non risponde, registrando poi durata e ripristino del downtime.
+
+#### C. Gestione Telecamere Hikvision (9 canali + IP Cam)
+- Integrazione con **Hikvision ISAPI / RTSP / ONVIF** tramite il PC Debian (es. con `go2rtc` o servizio dedicato) per leggere stato online/offline, snapshot, eventi e flussi (main/sub-stream) sia della **DS-2CV2Q21FD-IW** che dei canali del DVR **DS-7108HU**.
+- Vista centralizzata di tutte le telecamere, filtri, notifiche di movimento/anomalie e scheda dettaglio per singola camera, dimensionata per non saturare la banda domestica né violare le policy di Cloudflare.
+
+#### D. Dashboard e Grafica (Stile Starlink)
+- Estetica **moderna, minimalista, ad alto contrasto e "space-tech"** ispirata all'app **Starlink**.
+- Tema **nero profondo** (`#000000` / `#090A0F`), card con bordi sottili, tipografia pulita, indicatori di stato immediati (Online / Degradata / Offline) e layout responsive ottimizzato sia per desktop/web che per smartphone.
+
+### 3. Output Richiesto
+Procedi in modo strutturato:
+1. **Architettura Debian + Cloudflare**: disegna il flusso completo tra PC fisso Debian (collector, `go2rtc`/bridge Hikvision, `cloudflared`), router/telecamere Hikvision, Cloudflare (Tunnel, Workers, Cron, D1, R2) e client Web/Mobile.
+2. **Stack Tecnologico Consigliato**: proponi lo stack migliore per Web + Mobile (es. Next.js + React Native/Expo o Flutter) e per il collector su Debian (es. servizio `systemd` o Docker in Python/Go/Node.js).
+3. **Schermate e UI/UX**: descrivi la Dashboard principale ("Command Center"), la sezione Consumi & Anomalie e la griglia/dettaglio delle telecamere in stile Starlink.
+4. **Modello Dati & Prototipo Iniziale**: fornisci lo schema del database (Cloudflare D1), il Worker di controllo heartbeat/downtime, uno spunto del collector su Debian e un primo prototipo della dashboard scura per iniziare subito lo sviluppo.

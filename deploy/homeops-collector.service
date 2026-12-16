@@ -1,0 +1,19 @@
+[Unit]
+Description=HomeOps collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/homeops/collector.env
+ExecStart=/usr/bin/python3 /opt/homeops/collector.py
+Restart=always
+RestartSec=5
+User=homeops
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StateDirectory=homeops      # /var/lib/homeops: ricorda un'interruzione anche se il PC riparte
+
+[Install]
+WantedBy=multi-user.target
