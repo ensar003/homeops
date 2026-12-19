@@ -30,6 +30,9 @@ Il collector legge i contatori WAN (64 bit) e l'elenco host. I byte per singolo 
 
 ## Energia (Shelly Pro 3EM) e UPS
 - Shelly: assegnagli un IP fisso, inserisci `SHELLY_HOST` nel collector. Per una casa monofase usa il profilo *monofase* del Pro 3EM (impostazione del dispositivo); `PRICE_EUR_KWH` in `wrangler.toml` serve per i costi stimati.
+- **Storico consumi giornaliero:** ogni sera alle 23:50 il timer `homeops-energy-daily` aggiunge una riga a `/var/lib/homeops/consumi.txt` (`19/12/2026 | 11,83 kWh | 2,96 €`) e la invia al Worker (tabella `energy_log`, una scrittura al giorno). La pagina Energia mostra lo storico per anno e mese e scarica il `.txt` del mese.
+  Installazione: `sudo timedatectl set-timezone Europe/Rome`, aggiungi `PRICE_EUR_KWH` (uguale a `wrangler.toml`) in `/etc/homeops/collector.env`, poi `sudo cp deploy/homeops-energy-daily.{service,timer} /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now homeops-energy-daily.timer`. Prova subito con `sudo systemctl start homeops-energy-daily` e `journalctl -u homeops-energy-daily`.
+  La **prima esecuzione** salva solo il contatore di partenza: la prima riga compare la sera dopo. Ogni giorno va dalle 23:50 alle 23:50; se il PC era spento alle 23:50 il consumo finisce nella riga successiva (con le ore coperte indicate). Se Internet manca, la riga resta nel file e viene inviata al Worker la sera dopo.
 - UPS, blackout, spegnimento pulito e riavvio automatico: vedi **POWER.md** (installazione NUT, BIOS, test).
 
 ## Controlli di salute ed eventi camere

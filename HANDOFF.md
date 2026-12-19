@@ -22,6 +22,7 @@ Web + Mobile app per: monitorare consumi/traffico di rete di casa, allarme "inte
 - Traffico WAN: WAN_SOURCE = local | snmp | fritz (TR-064) | upnp (upnpc -s). Gestione wrap 32 bit. Il PC vede solo il proprio traffico: il router deve esporre i contatori. Traffico per-device non disponibile via FRITZ (solo presenza).
 - Hikvision ISAPI (digest): snapshot, event-snapshot (R2), storage, alertStream. Video live: go2rtc in LAN; da remoto solo snapshot (R2) o VPN (Tailscale/WireGuard) – video via Cloudflare Tunnel/Worker = rischio ToS.
 - Energia: Shelly RPC /rpc/Shelly.GetStatus.
+- Storico consumi (dic 2026): timer systemd 23:50 ora locale -> `collector.py --daily-energy` -> riga in /var/lib/homeops/consumi.txt + POST /api/energy-day -> tabella D1 `energy_log` (giorno = data italiana, prezzo salvato per riga). Letture: GET /api/energy/history?month=YYYY-MM e /api/energy/history.txt. Sezione "Storico consumi" nella pagina Energia. Persistent=false voluto (un recupero all'avvio darebbe la data sbagliata). Da applicare: schema.sql su D1 e deploy del Worker.
 - UPS/blackout: NUT + upsmon + upssched (timer 900s a batteria -> fsd), killpower/offdelay/ondelay, BIOS "After Power Loss: Power On" + WoL, unit bootcheck, watchdog, journald persistente. Budget scritture D1 ~20k/giorno con invii differenziali (limite free 100k).
 - SMART via timer root -> /var/lib/homeops-smart/smart.json.
 

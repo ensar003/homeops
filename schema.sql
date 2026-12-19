@@ -100,6 +100,16 @@ CREATE TABLE IF NOT EXISTS energy_daily (
   export_wh REAL NOT NULL DEFAULT 0
 );
 
+-- Storico consumi: una riga al giorno scritta dal timer delle 23:50 sul PC (anche in consumi.txt).
+-- Giorno = data locale (Europe/Rome); il prezzo e' quello valido quel giorno.
+CREATE TABLE IF NOT EXISTS energy_log (
+  day      TEXT PRIMARY KEY,                  -- YYYY-MM-DD (ora italiana)
+  wh       REAL NOT NULL,                     -- Wh prelevati dalle 23:50 precedenti
+  price    REAL NOT NULL DEFAULT 0,           -- euro/kWh
+  hours    REAL,                              -- ore coperte (>24 se il PC era spento la sera prima)
+  saved_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
 -- Eventi di alimentazione: ONBATT | ONLINE | LOWBATT | SHUTDOWN | BOOT | COMMBAD | REPLBATT
 CREATE TABLE IF NOT EXISTS power_events (
   id      INTEGER PRIMARY KEY AUTOINCREMENT,

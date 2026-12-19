@@ -1,0 +1,16 @@
+[Unit]
+Description=HomeOps: registra il consumo del giorno (consumi.txt + Worker)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/homeops/collector.env
+ExecStart=/usr/bin/python3 /opt/homeops/collector.py --daily-energy
+User=homeops
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StateDirectory=homeops      # /var/lib/homeops: consumi.txt e energy_daily.json
+TimeoutStartSec=15min

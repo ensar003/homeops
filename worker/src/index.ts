@@ -438,6 +438,48 @@ async function energy(url: URL, env: Env) {
   return json({ range, step: 86400, price, series: r.results });
 }
 
+/* ---------- storico consumi (timer 23:50 sul PC) ---------- */
+// POST /api/energy-day  { node_id, days: [{ day, wh, price, hours }] } — una scrittura al giorno
+async function energyDay(req: Request, env: Env) {
+  const b = await req.json<any>().catch(() => null);
+  const rows = Array.isArray(b?.days) ? b.days.slice(0, 400) : [];
+  const fallback = Number(env.PRICE_EUR_KWH) || 0, t = now();
+  const stmts = rows
+    .filter((r: any) => /^\d{4}-\d{2}-\d{2}$/.test(r?.day) && Number.isFinite(r?.wh) && r.wh >= 0)
+    .map((r: any) =>
+      env.DB.prepare(
+        "INSERT INTO energy_log (day, wh, price, hours, saved_at) VALUES (?,?,?,?,?) ON CONFLICT(day) DO UPDATE SET wh=excluded.wh, price=excluded.price, hours=excluded.hours, saved_at=excluded.saved_at"
+      ).bind(r.day, r.wh, Number(r.price) > 0 ? Number(r.price) : fallback, Number.isFinite(r.hours) ? r.hours : null, t)
+    );
+  if (!stmts.length) return json({ error: "nessun giorno valido" }, 400);
+  await env.DB.batch(stmts);
+  return json({ ok: true, saved: stmts.length });
+}
+
+const itNum = (n: number, d: number) => n.toFixed(d).replace(".", ",");
+const itDay = (d: string) => d.split("-").reverse().join("/");
+
+// GET /api/energy/history?month=YYYY-MM  (JSON)  e  /api/energy/history.txt?month=YYYY-MM  (download)
+async function energyHistory(url: URL, env: Env, txt: boolean) {
+  const q = url.searchParams.get("month") ?? "";
+  const month = /^\d{4}-\d{2}$/.test(q) ? q : new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }).slice(0, 7);
+  const [r, y] = await Promise.all([
+    env.DB.prepare("SELECT day, wh, price, hours FROM energy_log WHERE day LIKE ? ORDER BY day").bind(month + "-%").all<any>(),
+    env.DB.prepare("SELECT DISTINCT substr(day,1,4) AS y FROM energy_log ORDER BY y").all<{ y: string }>(),
+  ]);
+  if (txt) {
+    const body = r.results.map((d) =>
+      `${itDay(d.day)} | ${itNum(d.wh / 1000, 2)} kWh | ${itNum((d.wh / 1000) * d.price, 2)} €`).join("\n");
+    return new Response(body + (body ? "\n" : ""), {
+      headers: {
+        "content-type": "text/plain; charset=utf-8", "cache-control": "no-store",
+        "content-disposition": `attachment; filename="consumi_${month}.txt"`,
+      },
+    });
+  }
+  return json({ month, price: Number(env.PRICE_EUR_KWH) || 0, years: y.results.map((x) => Number(x.y)), days: r.results });
+}
+
 /* ---------- snapshot (R2) ---------- */
 const MAX_SNAP_BYTES = 5 * 1024 * 1024;
 
@@ -502,6 +544,8 @@ export default {
         return isCollector(req, env) ? alertEvent(req, env) : json({ error: "unauthorized" }, 401);
       if (p === "/api/power-event" && req.method === "POST")
         return isCollector(req, env) ? powerEvent(req, env) : json({ error: "unauthorized" }, 401);
+      if (p === "/api/energy-day" && req.method === "POST")
+        return isCollector(req, env) ? energyDay(req, env) : json({ error: "unauthorized" }, 401);
 
       const esnap = p.match(/^\/api\/event-snapshot\/([\w-]{1,32})$/);
       if (esnap && req.method === "POST") return eventSnapshotPut(req, env, esnap[1]);
@@ -516,6 +560,8 @@ export default {
       if (p === "/api/traffic") return traffic(url, env);
       if (p === "/api/devices") return devices(env);
       if (p === "/api/energy") return energy(url, env);
+      if (p === "/api/energy/history") return energyHistory(url, env, false);
+      if (p === "/api/energy/history.txt") return energyHistory(url, env, true);
       if (p === "/api/telemetry") return telemetry(url, env);
 
       const live = p.match(/^\/api\/live\/([\w-]{1,32})$/);

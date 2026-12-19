@@ -117,6 +117,19 @@ dialog{background:#000;color:var(--tx);border:1px solid var(--line2);padding:24p
 dialog::backdrop{background:rgba(0,0,0,.82)}
 .btn{all:unset;cursor:pointer;border:1px solid var(--hi);border-radius:4px;padding:9px 16px;font-size:12px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--hi)}
 .btn:hover{background:var(--hi);color:#000}
+/* storico consumi */
+.pick{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pick select{appearance:none;-webkit-appearance:none;background:#000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239aa0aa'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line2);border-radius:4px;color:var(--hi);font:500 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:9px 34px 9px 14px;cursor:pointer}
+.pick select:focus-visible{outline:1px solid var(--hi);outline-offset:3px}
+.hist{gap:20px}
+.hist .row{align-items:center}
+.hist .facts{padding-bottom:20px}
+svg.hbars{width:100%;height:200px;display:block}
+.hist .tbl{max-height:420px;overflow-y:auto}
+.hist th{position:sticky;top:0;background:var(--bg)}
+.hist td{padding:11px 12px 11px 0}
+.hist tr.max td{color:var(--hi)}
+.hist tfoot td{color:var(--hi);border-top:1px solid var(--line2);border-bottom:0}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:#1c1f26;border:2px solid #000}
 @media(max-width:860px){
@@ -264,6 +277,30 @@ dialog::backdrop{background:rgba(0,0,0,.82)}
     </div>
   </div>
 
+  <section class="panel hist" aria-label="Storico consumi">
+    <div class="row">
+      <h2>Storico consumi</h2>
+      <div class="pick">
+        <select id="hy" aria-label="Anno"></select>
+        <select id="hm" aria-label="Mese"></select>
+        <button class="btn" id="hdl">Scarica .txt</button>
+      </div>
+    </div>
+    <div class="facts">
+      <div class="fact"><span class="cap">Totale mese</span><span class="v" id="h_tot">—</span></div>
+      <div class="fact"><span class="cap">Spesa stimata</span><span class="v" id="h_eur">—</span></div>
+      <div class="fact"><span class="cap">Media giornaliera</span><span class="v" id="h_avg">—</span></div>
+      <div class="fact"><span class="cap">Giorno di picco</span><span class="v" id="h_max">—</span></div>
+      <div class="fact"><span class="cap">Giorni registrati</span><span class="v" id="h_n">—</span></div>
+    </div>
+    <div>
+      <div class="chartwrap"><svg class="hbars" id="hchart" viewBox="0 0 800 200" preserveAspectRatio="none" role="img" aria-label="Consumo per giorno"></svg><div class="tip" id="htip"></div></div>
+      <div class="axis" id="haxis"></div>
+    </div>
+    <div class="tbl"><table><thead><tr><th>Giorno</th><th class="r">Consumo</th><th class="r">Prezzo</th></tr></thead><tbody id="hrows"></tbody><tfoot id="hfoot"></tfoot></table></div>
+    <p class="sub">Una riga al giorno, scritta alle 23:50 dal PC di casa nel file consumi.txt. Il prezzo usa la tariffa valida quel giorno.</p>
+  </section>
+
   <div style="display:flex;flex-direction:column;gap:12px">
     <h2>Eventi di alimentazione</h2>
     <div class="tbl"><table><thead><tr><th>Ora</th><th>Evento</th><th>Dettaglio</th></tr></thead><tbody id="pev"></tbody></table></div>
@@ -327,6 +364,15 @@ function demo() {
         health: Array.from({ length:n }, (_, i) => ({ t:t0 + i*st, lat:rnd(14, 24) + (Math.random() < .06 ? rnd(30, 120) : 0), loss:Math.random() < .05 ? rnd(1, 6) : 0 })) };
     },
     energy: r => { const n = r === "day" ? 24 : r === "week" ? 7 : 30, st = r === "day" ? 3600 : 86400, t0 = t - n * st; return { price:0.25, series: Array.from({ length:n }, (_, i) => ({ t:t0 + (i + 1) * st, rx:(r==="day"?250:6000)*(0.5+Math.abs(Math.sin(i/3))+rnd(0,.4)), tx:0 })) }; },
+    history: m => {
+      const [y, mo] = m.split("-").map(Number), n = new Date(y, mo, 0).getDate(), today = new Date().toLocaleDateString("sv-SE"), days = [];
+      for (let d = 1; d <= n; d++) {
+        const day = m + "-" + String(d).padStart(2, "0"); if (day >= today) break;
+        const r = Math.abs(Math.sin(y * 31 + mo * 7 + d));
+        days.push({ day, wh:(new Date(y, mo - 1, d).getDay() % 6 === 0 ? 11000 : 8000) + r * 5000, price:0.25, hours:24 });
+      }
+      return { month:m, price:0.25, years:[new Date().getFullYear() - 1, new Date().getFullYear()], days };
+    },
     devices: { devices:[ { hostname:"smart-tv", ip:"192.168.1.31", rx:21e9, tx:.4e9, last_seen:t-60 }, { hostname:"pc-camera", ip:"192.168.1.12", rx:9e9, tx:2.2e9, last_seen:t-30 }, { hostname:"telefono", ip:"192.168.1.44", rx:5e9, tx:.8e9, last_seen:t-4000 }, { hostname:"debian-home", ip:"192.168.1.5", rx:2.6e9, tx:.7e9, last_seen:t-10 } ] }
   };
 }
@@ -564,6 +610,70 @@ async function loadEnergy(r) {
   const t = await get("energy?range=" + r, () => demoData.energy(r));
   renderChart(t.series, "#echart", "#echartTip", r, v => kwh(v) + " kWh", ["Totale", "Immessa"]);
 }
+/* ---------- storico consumi ---------- */
+const MESI = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+const itDay = d => d.split("-").reverse().join("/");
+let HIST = null;
+const histMonth = () => `${$("#hy").value}-${String(+$("#hm").value + 1).padStart(2, "0")}`;
+function renderHistory(h) {
+  HIST = h;
+  const [y, m] = h.month.split("-").map(Number), days = new Date(y, m, 0).getDate(), rows = h.days || [];
+  const years = [...new Set([...(h.years || []), new Date().getFullYear(), y])].sort();
+  if ($("#hy").options.length !== years.length) { $("#hy").innerHTML = years.map(v => `<option>${v}</option>`).join(""); $("#hy").value = y; }
+  const svg = $("#hchart"), tip = $("#htip");
+  if (!rows.length) {
+    ["#h_tot", "#h_eur", "#h_avg", "#h_max", "#h_n"].forEach(s => $(s).textContent = "—");
+    svg.innerHTML = ""; $("#haxis").innerHTML = ""; $("#hfoot").innerHTML = "";
+    $("#hrows").innerHTML = `<tr><td colspan="3" class="empty">Nessun dato per ${MESI[m - 1]} ${y}</td></tr>`;
+    return;
+  }
+  const tot = rows.reduce((a, r) => a + r.wh, 0), cost = rows.reduce((a, r) => a + r.wh / 1000 * r.price, 0);
+  const mx = rows.reduce((a, r) => r.wh > a.wh ? r : a);
+  $("#h_tot").textContent = `${kwh(tot)} kWh`;
+  $("#h_eur").textContent = eur(cost);
+  $("#h_avg").textContent = `${kwh(tot / rows.length)} kWh`;
+  $("#h_max").textContent = `${itDay(mx.day).slice(0, 5)} · ${kwh(mx.wh)} kWh`;
+  $("#h_n").textContent = `${rows.length} / ${days}`;
+  // una barra per giorno del mese; il giorno di picco in bianco, i giorni senza dato come trattino
+  const W = 800, H = 200, gap = 3, bw = (W - gap * (days - 1)) / days, top = mx.wh * 1.1;
+  const by = Object.fromEntries(rows.map(r => [+r.day.slice(8), r]));
+  let g = "";
+  for (let i = 0; i < 4; i++) g += `<line x1="0" x2="${W}" y1="${H - H * i / 4}" y2="${H - H * i / 4}" stroke="#1c1f26" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  for (let d = 1; d <= days; d++) {
+    const r = by[d], x = (d - 1) * (bw + gap);
+    if (!r) { g += `<rect x="${x}" y="${H - 2}" width="${bw}" height="2" fill="#1c1f26"/>`; continue; }
+    const hh = r.wh / top * H;
+    g += `<rect x="${x}" y="${H - hh}" width="${bw}" height="${hh}" fill="${r === mx ? "#fff" : "#6b717c"}"/>`;
+  }
+  svg.innerHTML = g;
+  $("#haxis").innerHTML = [1, 8, 15, 22, days].map(d => `<span>${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}</span>`).join("");
+  svg.onmousemove = e => {
+    const b = svg.getBoundingClientRect(), d = Math.min(days, Math.max(1, Math.floor((e.clientX - b.left) / b.width * days) + 1)), r = by[d];
+    if (!r) { tip.style.display = "none"; return; }
+    tip.innerHTML = `<span class="tt">${itDay(r.day)}</span><b>${kwh(r.wh)} kWh</b> · ${eur(r.wh / 1000 * r.price)}`;
+    tip.style.display = "block";
+    tip.style.left = Math.min(Math.max(e.clientX - b.left + 12, 8), b.width - tip.offsetWidth - 8) + "px";
+    tip.style.top = "8px";
+  };
+  svg.onmouseleave = () => { tip.style.display = "none"; };
+  const note = r => r.hours > 26 ? ` <span class="sub">(${num(r.hours)} h)</span>` : "";
+  $("#hrows").innerHTML = rows.map(r => `<tr class="${r === mx ? "max" : ""}"><td class="mono">${itDay(r.day)}${note(r)}</td><td class="r mono">${kwh(r.wh)} kWh</td><td class="r mono">${eur(r.wh / 1000 * r.price)}</td></tr>`).join("");
+  $("#hfoot").innerHTML = `<tr><td class="mono">Totale</td><td class="r mono">${kwh(tot)} kWh</td><td class="r mono">${eur(cost)}</td></tr>`;
+}
+async function loadHistory() {
+  const m = histMonth();
+  renderHistory(await get("energy/history?month=" + m, () => demoData.history(m)));
+}
+function downloadHistory() {
+  const m = histMonth();
+  if (LIVE) { location.href = API + "/api/energy/history.txt?month=" + m; return; }
+  const txt = ((HIST && HIST.days) || []).map(r => `${itDay(r.day)} | ${num(r.wh / 1000, 2)} kWh | ${num(r.wh / 1000 * r.price, 2)} €`).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([txt + "\n"], { type:"text/plain" }));
+  a.download = `consumi_${m}.txt`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 async function init() {
   API_DOWN = false;
   const s = await get("status", () => demoData.status);
@@ -582,7 +692,13 @@ segBind("#erange", b => { enRange = b.dataset.r; loadEnergy(enRange); });
 segBind("#camFilter", b => { camFilter = b.dataset.f; renderCams(); });
 $("#camGrid").onclick = e => { const b = e.target.closest(".cam"); if (b) openCam(b.dataset.id); };
 $("#dClose").onclick = () => $("#dlg").close();
-init(); setInterval(init, 30000);
+{ const n = new Date();
+  $("#hy").innerHTML = `<option>${n.getFullYear()}</option>`;
+  $("#hm").innerHTML = MESI.map((x, i) => `<option value="${i}">${x}</option>`).join("");
+  $("#hm").value = n.getMonth(); }
+$("#hy").onchange = $("#hm").onchange = loadHistory;
+$("#hdl").onclick = downloadHistory;
+init().then(loadHistory); setInterval(init, 30000);
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("/sw.js").catch(() => {});
 </script>
 </body>

@@ -1,5 +1,5 @@
 /* HomeOps service worker — network-first per la shell, mai in cache le API */
-const CACHE = "homeops-v2";
+const CACHE = "homeops-v3";
 self.addEventListener("install", (e) => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"])));

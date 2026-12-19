@@ -1,0 +1,12 @@
+[Unit]
+Description=HomeOps: consumo del giorno alle 23:50 (ora locale)
+
+[Timer]
+OnCalendar=*-*-* 23:50:00
+# Niente Persistent=true: se il PC era spento alle 23:50, un recupero all'avvio
+# registrerebbe il consumo con la data sbagliata. Il giorno saltato finisce nella riga successiva.
+Persistent=false
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -198,6 +198,21 @@ function telemetry(range) {
   return { range, step, from: now - span, to: now, traffic, health };
 }
 
+// Storico consumi (stessa forma di GET /api/energy/history del Worker); storico finto dal 1 ottobre 2026
+function energyHistory(month) {
+  const m = /^\d{4}-\d{2}$/.test(month || "") ? month : new Date().toLocaleDateString("sv-SE").slice(0, 7);
+  const [y, mo] = m.split("-").map(Number), n = new Date(y, mo, 0).getDate();
+  const today = new Date().toLocaleDateString("sv-SE"), days = [];
+  for (let d = 1; d <= n; d++) {
+    const day = `${m}-${String(d).padStart(2, "0")}`;
+    if (day >= today) break;
+    if (day < "2026-10-01") continue;
+    const r = Math.abs(Math.sin(y * 31 + mo * 7 + d));
+    days.push({ day, wh: Math.round((new Date(y, mo - 1, d).getDay() % 6 === 0 ? 11000 : 8000) + r * 5000), price: 0.25, hours: d === 9 ? 48 : 24 });
+  }
+  return { month: m, price: 0.25, years: [2026], days };
+}
+
 function energySeries(range) {
   const count = range === "day" ? 24 : range === "week" ? 7 : 30;
   const span = (range === "day" ? 24 : count) * 3600;
@@ -293,6 +308,19 @@ async function route(req, res) {
   }
   if (req.method === "GET" && path === "/api/energy") {
     sendJson(res, energySeries(url.searchParams.get("range") || "day"));
+    return;
+  }
+  if (req.method === "GET" && path === "/api/energy/history") {
+    sendJson(res, energyHistory(url.searchParams.get("month")));
+    return;
+  }
+  if (req.method === "GET" && path === "/api/energy/history.txt") {
+    const h = energyHistory(url.searchParams.get("month"));
+    const it = (n) => n.toFixed(2).replace(".", ",");
+    const body = h.days.map((d) => `${d.day.split("-").reverse().join("/")} | ${it(d.wh / 1000)} kWh | ${it(d.wh / 1000 * d.price)} €`).join("\n");
+    res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store",
+      "content-disposition": `attachment; filename="consumi_${h.month}.txt"` });
+    res.end(body + (body ? "\n" : ""));
     return;
   }
   if (req.method === "POST" && /^\/api\/live\/[\w-]{1,32}$/.test(path)) {

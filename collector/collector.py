@@ -54,6 +54,10 @@ SMART_FILE = os.environ.get("SMART_FILE", "/var/lib/homeops-smart/smart.json")
 MOTION_NOTIFY = os.environ.get("MOTION_NOTIFY", "1") == "1"            # avvisi Telegram per il movimento
 MOTION_COOLDOWN_S = int(os.environ.get("MOTION_COOLDOWN_S", "300"))    # max 1 avviso ogni 5 min per camera
 T0 = time.time()
+# Storico consumi (python3 collector.py --daily-energy, lanciato dal timer alle 23:50)
+CONSUMI_FILE = os.environ.get("CONSUMI_FILE", "/var/lib/homeops/consumi.txt")
+DAILY_STATE_FILE = os.environ.get("DAILY_STATE_FILE", "/var/lib/homeops/energy_daily.json")
+PRICE_EUR_KWH = float(os.environ.get("PRICE_EUR_KWH", "0.25").replace(",", "."))  # euro/kWh
 
 STATE_FILE = os.environ.get("STATE_FILE", "/var/lib/homeops/state.json")
 state = {"outage_start": None}
@@ -361,6 +365,87 @@ def energy_delta():
     de = de if de >= 0 else cur[1]
     return {"import_wh": round(di, 3), "export_wh": round(de, 3),
             "power_w": r["power_w"], "voltage": r["voltage"], "phases": r["phases"]}
+
+
+# ---------- storico consumi giornaliero (timer systemd alle 23:50) ----------
+def _it_num(x, d):
+    return f"{x:.{d}f}".replace(".", ",")
+
+
+def daily_energy():
+    """Eseguito una volta al giorno (homeops-energy-daily.timer, 23:50 ora locale).
+    Consumo del giorno = contatore Shelly ora - contatore all'esecuzione precedente.
+    Aggiunge una riga a CONSUMI_FILE e la invia al Worker (tabella energy_log).
+    Gli invii falliti restano in coda nel file di stato e si ritentano la sera dopo."""
+    st = {"last_wh": None, "last_ts": None, "pending": []}
+    try:
+        st.update(json.load(open(DAILY_STATE_FILE)))
+    except Exception:
+        pass
+
+    def save():
+        os.makedirs(os.path.dirname(DAILY_STATE_FILE), exist_ok=True)
+        tmp = DAILY_STATE_FILE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(st, f)
+        os.replace(tmp, DAILY_STATE_FILE)
+
+    today = time.strftime("%Y-%m-%d")               # data locale: il PC deve stare su Europe/Rome
+    cur = None
+    if SHELLY_HOST:
+        for i in range(5):                          # Shelly a volte non risponde: ritenta per ~2 min
+            try:
+                cur = shelly_read()["import_wh"]
+                if cur is not None:
+                    break
+            except Exception as e:
+                log.warning("consumi: Shelly non leggibile (%s), tentativo %d/5", e, i + 1)
+            time.sleep(30)
+    if cur is None:
+        log.error("consumi: nessuna lettura dallo Shelly, giorno %s non registrato", today)
+    else:
+        last, already = st["last_wh"], any(p["day"] == today for p in st["pending"])
+        try:
+            already = already or any(l.startswith(today[8:] + "/" + today[5:7] + "/" + today[:4])
+                                     for l in open(CONSUMI_FILE, encoding="utf-8"))
+        except FileNotFoundError:
+            pass
+        if already:
+            log.info("consumi: %s già registrato", today)
+        elif last is None:
+            log.info("consumi: prima esecuzione, salvo il contatore di partenza (%.0f Wh)", cur)
+        elif cur < last:
+            log.warning("consumi: contatore Shelly azzerato (%.0f < %.0f), giorno %s saltato", cur, last, today)
+        else:
+            wh = cur - last
+            hours = round((time.time() - st["last_ts"]) / 3600, 1) if st["last_ts"] else 24.0
+            row = {"day": today, "wh": round(wh, 1), "price": PRICE_EUR_KWH, "hours": hours}
+            line = (f"{today[8:]}/{today[5:7]}/{today[:4]} | {_it_num(wh / 1000, 2)} kWh | "
+                    f"{_it_num(wh / 1000 * PRICE_EUR_KWH, 2)} €")
+            if hours > 26:
+                line += f" | {_it_num(hours, 0)} h (PC spento alle 23:50 dei giorni precedenti)"
+            os.makedirs(os.path.dirname(CONSUMI_FILE), exist_ok=True)
+            with open(CONSUMI_FILE, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+            st["pending"].append(row)
+            log.info("consumi: %s", line)
+        if not already or last is None:
+            st["last_wh"], st["last_ts"] = cur, time.time()
+        save()
+
+    # invio al Worker (anche delle righe rimaste in coda dalle sere precedenti)
+    for i in range(5):
+        if not st["pending"]:
+            break
+        try:
+            session().post(f"{API}/energy-day", json={"node_id": NODE_ID, "days": st["pending"]},
+                           timeout=15).raise_for_status()
+            log.info("consumi: inviati %d giorni al Worker", len(st["pending"]))
+            st["pending"] = []
+            save()
+        except Exception as e:
+            log.warning("consumi: invio al Worker fallito (%s), tentativo %d/5", e, i + 1)
+            time.sleep(60)
 
 
 # ---------- UPS (NUT) e blackout ----------
@@ -680,6 +765,9 @@ def every(seconds, fn):
 
 
 if __name__ == "__main__":
+    if "--daily-energy" in sys.argv:            # job una tantum del timer homeops-energy-daily
+        daily_energy()
+        sys.exit(0)
     log.info("collector avviato (%s, WAN=%s)", NODE_ID, WAN_SOURCE)
     traffic_delta()                 # inizializza i contatori
     every(5, watch_link)
