@@ -19,7 +19,7 @@ There is no package.json, build step, linter or test suite. Everything runs as-i
   - `npx wrangler@latest d1 execute homeops --remote --file=./schema.sql --config=./worker/wrangler.toml`
   - `npx wrangler@latest deploy --config=worker/wrangler.toml`
   - Secrets via `wrangler secret put` only: `INGEST_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. Never put secrets in `wrangler.toml`.
-- Dashboard deploy: Cloudflare Pages Direct Upload of the `dashboard/` folder.
+- Dashboard deploy: Cloudflare Pages project `homeops` is connected to GitHub and publishes `dashboard/` on every push to `main` (live at `ops.cerkeziservizi.it`, behind Access). What is actually configured on Cloudflare, and what is still missing, is recorded in `docs/cloudflare-setup.md`.
 
 ## Architecture
 

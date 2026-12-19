@@ -11,6 +11,11 @@ Web + Mobile app per: monitorare consumi/traffico di rete di casa, allarme "inte
 - Router/modem in Macedonia: Tenda, etichetta fotografata = "N300 · Setup Router" (famiglia Tenda N300/N301: 10/100, 2.4GHz, no SNMP, no TR-064). L'utente lo cita come "AAE460" (nessun modello Tenda con questo nome): da confermare con foto leggibile. UPnP IGD da verificare con upnpc -s. FRITZ!Box 4050 = alternativa (TR-064, contatori 64 bit, gigabit) SOLO se upnpc non espone contatori o se la linea supera i 100 Mbps.
 - Tutto sulla stessa rete. Acquisti in corso; verifica in loco a fine mese.
 
+## Stato deploy (dicembre 2026)
+- Dominio cerkeziservizi.it gestito da Cloudflare (registrar resta Register.it). Dashboard su Pages (progetto `homeops`, da GitHub `main`) all'indirizzo https://ops.cerkeziservizi.it, protetta da Cloudflare Access (solo il proprietario, codice via email).
+- Worker/D1/KV/R2 e collector NON ancora pubblicati: si fanno sulla workstation definitiva. Route e ACCESS_AUD gia' in worker/wrangler.toml.
+- Dettagli, verifiche e passi mancanti: docs/cloudflare-setup.md.
+
 ## Architettura
 - Collector -> Worker: heartbeat ogni 30s; Cron ogni minuto segna offline dopo OFFLINE_AFTER_S=90; il collector misura le cadute localmente (ping 5s, 2 fallimenti) e riporta inizio/fine esatti al ripristino (state: /var/lib/homeops/state.json).
 - Incident kinds: node_down, degraded, camera_offline, blackout, disk_pc, dvr_hdd. Node status: online/degraded/offline/shutdown.
@@ -27,7 +32,7 @@ Web + Mobile app per: monitorare consumi/traffico di rete di casa, allarme "inte
 - dashboard/ (Command, Rete, Camere, Energia; look "business Starlink": topbar con stato, tab orizzontali, grafici ad area con tooltip; PWA con manifest+service worker+icone; miniature eventi; demo data se /api non disponibile con banner di avviso; JS verificato)
 - deploy/ (collector.env.example, service systemd, bootcheck, smart, go2rtc, cloudflared, system/, nut/)
 - README.md (setup, router/FRITZ/UPnP, health checks, limiti), POWER.md (runbook blackout, 4 test, BIOS)
-- docs/ (richiesta originale, riferimento grafico, foto etichetta Tenda, screenshot)
+- docs/ (richiesta originale, riferimento grafico, foto etichetta Tenda, screenshot, cloudflare-setup.md = registro della configurazione Cloudflare)
 NON testato su hardware reale: NUT con la NEON, deploy Cloudflare reale, Shelly, Hikvision reale.
 
 ## Da chiarire (quando sei in Macedonia)
